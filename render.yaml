@@ -1,0 +1,36 @@
+# Render Blueprint - see https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: doc-diane-backend
+    runtime: node
+    region: singapore
+    plan: free
+    # NODE_ENV=production skips devDependencies, but the build needs the Nest CLI and Prisma
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npx prisma db push --skip-generate && npm run prisma:secure && npm run start:prod
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: clinic-bucket
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: CORS_ORIGINS
+        sync: false
+      - key: PORT
+        value: 4000

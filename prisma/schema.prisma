@@ -1,0 +1,213 @@
+// Doc Diane Clinic - Prisma Schema
+// PostgreSQL (Supabase) database
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled (pgbouncer, port 6543) - used at runtime
+  directUrl = env("DIRECT_URL") // direct/session (port 5432) - used by db push
+}
+
+// ============================================================
+// SECURITY
+// ============================================================
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  userRoles     UserRole[]
+  sessions      Session[]
+  prescriptions Prescription[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+/// One row per signed-in device. Deleting it ends that session.
+model Session {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  code        String   @unique // e.g. "patients.manage"
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String @id @default(uuid())
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id     String @id @default(uuid())
+  userId String @map("user_id")
+  roleId String @map("role_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+// ============================================================
+// CLINIC
+// ============================================================
+
+model Patient {
+  id            String    @id @default(uuid())
+  legacyId      Int?      @unique @map("legacy_id") // tblPatient.id in the desktop app
+  lastName      String    @map("last_name")
+  firstName     String    @map("first_name")
+  middleName    String?   @map("middle_name")
+  birthdate     DateTime? @db.Date
+  gender        String?
+  address       String?
+  contactNumber String?   @map("contact_number")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  prescriptions Prescription[]
+
+  @@index([lastName, firstName])
+  @@map("patients")
+}
+
+model Medicine {
+  id         String   @id @default(uuid())
+  itemCode   String   @unique @map("item_code")
+  itemDesc   String   @map("item_desc")
+  itemAbbrev String?  @map("item_abbrev")
+  brand      String?
+  generic    String?
+  unit       String?
+  bigUnit    String?  @map("big_unit")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([itemDesc])
+  @@map("medicines")
+}
+
+/// Patient details are copied in, so an old prescription always reprints as it was written.
+model Prescription {
+  id          String   @id @default(uuid())
+  legacyId    Int?     @unique @map("legacy_id") // Prescription.id in the desktop app
+  patientId   String?  @map("patient_id")
+  patientName String   @map("patient_name")
+  address     String?
+  gender      String?
+  age         Int?
+  date        DateTime @db.Date
+  nextCheckup String?  @map("next_checkup")
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  patient   Patient?           @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  createdBy User?              @relation(fields: [createdById], references: [id])
+  items     PrescriptionItem[]
+
+  @@index([patientId])
+  @@index([date])
+  @@map("prescriptions")
+}
+
+model PrescriptionItem {
+  id              String  @id @default(uuid())
+  prescriptionId  String  @map("prescription_id")
+  sortOrder       Int     @default(0) @map("sort_order")
+  itemCode        String? @map("item_code")
+  description     String
+  brand           String?
+  generic         String?
+  unit            String?
+  bigUnit         String? @map("big_unit")
+  quantity        Int     @default(1)
+  // Sig: "{sigQty} {sigUnit} {sigTimes}X {sigFrequency} for {sigDuration} {sigDurationUnit} {sigIndication} ({sigTimeOfDay})"
+  sigQty          Float   @default(0) @map("sig_qty")
+  sigUnit         String? @map("sig_unit")
+  sigTimes        Float   @default(0) @map("sig_times")
+  sigFrequency    String? @map("sig_frequency")
+  sigDuration     Float   @default(0) @map("sig_duration")
+  sigDurationUnit String? @map("sig_duration_unit")
+  sigIndication   String? @map("sig_indication")
+  sigTimeOfDay    String? @map("sig_time_of_day")
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+
+  @@index([prescriptionId])
+  @@map("prescription_items")
+}
+
+// ============================================================
+// SYSTEM
+// ============================================================
+
+model Setting {
+  id    String @id @default(uuid())
+  key   String @unique
+  value String
+
+  @@map("settings")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  action     String // e.g. "CREATE", "UPDATE", "DELETE"
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
