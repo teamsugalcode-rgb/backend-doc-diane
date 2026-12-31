@@ -16,7 +16,7 @@ export const SETTING_DEFAULTS: Record<string, string> = {
 };
 
 /** Settings holding the address of an uploaded image. Not in SETTING_DEFAULTS, so only an upload can set them. */
-export const IMAGE_KEYS = { qr: 'qr_url', logo: 'logo_url' } as const;
+export const IMAGE_KEYS = { qr: 'qr_url', logo: 'logo_url', logo2: 'logo2_url' } as const;
 
 @Injectable()
 export class SettingsService {

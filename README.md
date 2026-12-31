@@ -23,7 +23,7 @@ DOC DIANE APP/
 | Print (A5) | `/prescriptions/:id/print` | Print Preview, Print |
 | Medicines | `/medicines` | Medicines |
 | Users, Roles | `/users`, `/roles/permissions` | Users, user tiles |
-| Settings | `/settings` | *New:* doctor, license, PTR, clinic text, logo and QR code on the printout |
+| Settings | `/settings` | *New:* doctor, license, PTR, clinic text, logo, watermark and QR code on the printout |
 | Audit log | `/audit-log` | *New:* who changed what |
 
 ## 1. First-time setup
